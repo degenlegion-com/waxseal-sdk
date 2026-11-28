@@ -91,3 +91,12 @@ test("the ESM package export verifies through the same public endpoint", async (
   assert.deepEqual(await esm.verifySeal({ fingerprint }), { fingerprint, onChain: false, valid: false });
   assert.equal(fetch.mock.calls[0].arguments[0], "https://api.waxseal.id/verify/seal");
 });
+
+test("the badge and webhook exports load in both formats with React 17", async () => {
+  for (const load of [require, (name) => import(name)]) {
+    const badge = await load("@waxseal/verify/badge");
+    const webhooks = await load("@waxseal/verify/webhooks");
+    assert.equal(typeof badge.WaxSealBadge, "function");
+    assert.equal(typeof webhooks.verifyWebhookSignature, "function");
+  }
+});
