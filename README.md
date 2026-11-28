@@ -121,7 +121,7 @@ if (seal.valid && seal.onChain) {
 
 > *"Did this person sign this, right now?"*
 
-A signed challenge proves the key holder is present — replaces passwords, OTP, and email loops entirely.
+Verify a signature over a fresh application challenge to prove possession of the seal key. Bind the challenge to the intended action and consume it once.
 
 **Use cases**
 - ✦ Passwordless sign-in — no email, no OTP, no credentials to breach
@@ -133,6 +133,7 @@ A signed challenge proves the key holder is present — replaces passwords, OTP,
 ```ts
 const seal = await verifySeal({
   fingerprint: "a1b2c3d4...",
+  publicKeyPem: "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----",
   message:     "I approve this transfer.",
   signature:   "base64url...",
 });
