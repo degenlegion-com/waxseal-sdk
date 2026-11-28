@@ -230,28 +230,31 @@ app.post("/webhook/waxseal", express.raw({ type: "*/*" }), (req, res) => {
 
 ### REST API — no SDK, no key required
 
-```
-POST https://api.waxseal.id/v1/verify
+Look up a seal by fingerprint.
+
+```http
+POST https://api.waxseal.id/verify/seal
 Content-Type: application/json
 
 {
-  "fingerprint": "<64-char hex>",
-  "message":     "...",
-  "signature":   "..."
+  "fingerprint": "<64-char hex>"
 }
 ```
 
+The raw API returns the seal owner in `owner` and chain details in `chain`. For an on-chain match, the response includes fields such as:
+
 ```json
 {
+  "fingerprint": "<64-char hex>",
+  "keyId": "<last 16 fingerprint characters in uppercase>",
   "valid": true,
   "onChain": true,
-  "chain": "base",
-  "displayName": "Ada Lovelace",
-  "walletAddress": "0x…",
-  "signatureValid": true,
-  "verifiedAt": "2026-01-01T00:00:00Z"
+  "owner": "0x…",
+  "chain": { "name": "Base", "chainId": 8453, "key": "base" }
 }
 ```
+
+To verify an Ed25519 signature, also send `publicKeyPem`, `message`, and `signature` together. In that mode, `valid` reports whether the public key matches the fingerprint and the signature verifies. `onChain` continues to report whether a matching seal was found.
 
 ---
 
