@@ -6,39 +6,57 @@
     "module": "dist/index.mjs",
     "types": "dist/index.d.ts",
     "exports": {
-      ".": {
-        "import": "./dist/index.mjs",
-        "require": "./dist/index.js",
-        "types": "./dist/index.d.ts"
-      },
-      "./badge": {
-        "import": "./dist/badge.mjs",
-        "require": "./dist/badge.js",
-        "types": "./dist/badge.d.ts"
-      },
-      "./webhooks": {
-        "import": "./dist/webhooks.mjs",
-        "require": "./dist/webhooks.js",
-        "types": "./dist/webhooks.d.ts"
-      }
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs",
+            "require": "./dist/index.js"
+        },
+        "./badge": {
+            "types": "./dist/badge.d.ts",
+            "import": "./dist/badge.mjs",
+            "require": "./dist/badge.js"
+        },
+        "./webhooks": {
+            "types": "./dist/webhooks.d.ts",
+            "import": "./dist/webhooks.mjs",
+            "require": "./dist/webhooks.js"
+        }
     },
-    "files": ["dist"],
+    "files": [
+        "dist"
+    ],
     "scripts": {
-      "build": "tsc && tsc -p tsconfig.esm.json",
-      "prepublishOnly": "npm run build"
+        "build": "tsc && esbuild src/index.ts src/badge.tsx src/webhooks.ts --bundle --format=esm --packages=external --outdir=dist --out-extension:.js=.mjs --target=es2019",
+        "test": "npm run build && node --test test/*.test.cjs",
+        "prepublishOnly": "npm run build"
     },
-    "keywords": ["waxseal", "identity", "nft", "verify", "cryptographic", "web3"],
+    "keywords": [
+        "waxseal",
+        "identity",
+        "nft",
+        "verify",
+        "cryptographic",
+        "web3"
+    ],
     "license": "MIT",
     "repository": {
-      "type": "git",
-      "url": "https://github.com/degenlegion-com/waxseal-sdk.git"
+        "type": "git",
+        "url": "https://github.com/degenlegion-com/waxseal-sdk.git"
     },
     "homepage": "https://waxseal.id",
+    "devDependencies": {
+        "@types/node": "^22.20.7",
+        "@types/react": "^17.0.94",
+        "esbuild": "^0.28.2",
+        "react": "^17.0.2",
+        "typescript": "^5.9.3"
+    },
     "peerDependencies": {
-      "react": ">=17"
+        "react": ">=17"
     },
     "peerDependenciesMeta": {
-      "react": { "optional": true }
+        "react": {
+            "optional": true
+        }
     }
-  }
-  
+}

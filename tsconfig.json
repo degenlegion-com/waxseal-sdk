@@ -1,6 +1,7 @@
 {
     "compilerOptions": {
       "target": "ES2019",
+      "jsx": "react",
       "module": "CommonJS",
       "moduleResolution": "node",
       "declaration": true,

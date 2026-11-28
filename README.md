@@ -121,7 +121,7 @@ if (seal.valid && seal.onChain) {
 
 > *"Did this person sign this, right now?"*
 
-A signed challenge proves the key holder is present — replaces passwords, OTP, and email loops entirely.
+Verify a signature over a fresh application challenge to prove possession of the seal key. Bind the challenge to the intended action and consume it once.
 
 **Use cases**
 - ✦ Passwordless sign-in — no email, no OTP, no credentials to breach
@@ -133,6 +133,7 @@ A signed challenge proves the key holder is present — replaces passwords, OTP,
 ```ts
 const seal = await verifySeal({
   fingerprint: "a1b2c3d4...",
+  publicKeyPem: "-----BEGIN PUBLIC KEY-----\n...\n-----END PUBLIC KEY-----",
   message:     "I approve this transfer.",
   signature:   "base64url...",
 });
@@ -230,28 +231,31 @@ app.post("/webhook/waxseal", express.raw({ type: "*/*" }), (req, res) => {
 
 ### REST API — no SDK, no key required
 
-```
-POST https://api.waxseal.id/v1/verify
+Look up a seal by fingerprint.
+
+```http
+POST https://api.waxseal.id/verify/seal
 Content-Type: application/json
 
 {
-  "fingerprint": "<64-char hex>",
-  "message":     "...",
-  "signature":   "..."
+  "fingerprint": "<64-char hex>"
 }
 ```
 
+The raw API returns the seal owner in `owner` and chain details in `chain`. For an on-chain match, the response includes fields such as:
+
 ```json
 {
+  "fingerprint": "<64-char hex>",
+  "keyId": "<last 16 fingerprint characters in uppercase>",
   "valid": true,
   "onChain": true,
-  "chain": "base",
-  "displayName": "Ada Lovelace",
-  "walletAddress": "0x…",
-  "signatureValid": true,
-  "verifiedAt": "2026-01-01T00:00:00Z"
+  "owner": "0x…",
+  "chain": { "name": "Base", "chainId": 8453, "key": "base" }
 }
 ```
+
+To verify an Ed25519 signature, also send `publicKeyPem`, `message`, and `signature` together. In that mode, `valid` reports whether the public key matches the fingerprint and the signature verifies. `onChain` continues to report whether a matching seal was found.
 
 ---
 
