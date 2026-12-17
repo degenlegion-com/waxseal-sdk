@@ -26,6 +26,10 @@
 
 ---
 
+## [Free P-384 key generator and signing guide](./keygen/README.md)
+
+Generate P-256, P-384, P-521 or Ed25519 signing keys locally. Export PEM, DER or JWK and try a hands-on OpenSSL example that detects a changed message. [Get the offline CLI source](./keygen) · No npm release required.
+
 ## Packages
 
 | Package | What it is | Install |
@@ -228,30 +232,9 @@ app.post("/webhook/waxseal", express.raw({ type: "*/*" }), (req, res) => {
 
 ---
 
-### REST API — no SDK, no key required
+### Verify a WaxSeal signature
 
-```
-POST https://api.waxseal.id/v1/verify
-Content-Type: application/json
-
-{
-  "fingerprint": "<64-char hex>",
-  "message":     "...",
-  "signature":   "..."
-}
-```
-
-```json
-{
-  "valid": true,
-  "onChain": true,
-  "chain": "base",
-  "displayName": "Ada Lovelace",
-  "walletAddress": "0x…",
-  "signatureValid": true,
-  "verifiedAt": "2026-01-01T00:00:00Z"
-}
-```
+See the [verification guide](https://waxseal.id/developers/verify) for request fields and authentication requirements. For local verification of a standalone P-384 signature, follow the [OpenSSL example](./keygen/README.md#verify-a-sample-without-uploading-anything).
 
 ---
 
