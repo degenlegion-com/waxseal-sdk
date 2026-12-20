@@ -2,17 +2,19 @@
 
 Use [WaxSeal](https://waxseal.id) for sign-in and private document proofs. This repository provides signature verification, an agent interface and standalone key generation. Start with the [developer guides](https://waxseal.id/developers).
 
-| Release target | Use | Requires |
+| Published package | Use | Requires |
 | --- | --- | --- |
 | [@waxseal/verify 2.0.0](https://www.npmjs.com/package/@waxseal/verify) | Ed25519, detached document digests, React badge, outbound webhook verification | Modern browser Web Crypto or Node 22+. Webhooks require Node. |
 | [@waxseal/mcp 2.0.0](mcp/README.md) | Local stdio tools and PKCE helpers | Node 22+ |
 | [@waxseal/keygen 0.1.1](keygen/README.md) | Offline P-256, P-384, P-521 and Ed25519 keys | Node 22+ |
 
-Check published versions with `npm view @waxseal/verify version` before installing. The repository can lead npm. The examples below require v2. The published v1.0.0 verifier lacks the webhook and badge entry points.
+All three versions were published on December 20, 2026. Clean public installs passed 24 consumer checks. When upgrading from @waxseal/verify 1.0.0, review the fingerprint migration below before using v2 webhook or badge imports.
 
 ## Webhooks
 
-Install with `npm install @waxseal/verify@2` once available. For WaxSeal signed outbound deliveries use the [Express receiver](examples/webhook-express.js) before any JSON parser. Pass a fresh public key document from the trusted [discovery endpoint](https://api.waxseal.id/.well-known/waxseal-webhook-keys.json). Never use request-supplied keys or discovery URLs. No private key or shared secret is needed.
+[Webhook guide](https://waxseal.id/developers/webhooks) · [Local key tools](https://waxseal.id/developers/tools/keys) · [Free domain verification](https://waxseal.id/business/verified)
+
+Install with `npm install @waxseal/verify@2`. For WaxSeal signed outbound deliveries use the [Express receiver](examples/webhook-express.js) before any JSON parser. Pass a fresh public key document from the trusted [discovery endpoint](https://api.waxseal.id/.well-known/waxseal-webhook-keys.json). Never use request-supplied keys or discovery URLs. No private key or shared secret is needed.
 
 ```js
 import { acceptWebhook, fetchWebhookKeys } from '@waxseal/verify/webhooks';

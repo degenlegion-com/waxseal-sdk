@@ -1,6 +1,6 @@
 # Free P-384 key generator for webhooks, plus P-256, P-521 and Ed25519
 
-Generate a signing key pair on your computer, check that it works, and share only the public key. No account, dependencies or network connection required after downloading the source and installing Node.js 22 or later. The npm CLI is **@waxseal/keygen**. Run `npx @waxseal/keygen@0.1.1 --curve P-384 --out webhook-dev` after the release is available.
+Generate a signing key pair on your computer, check that it works, and share only the public key. No account, dependencies or network connection required after downloading the source and installing Node.js 22 or later. The npm CLI is [@waxseal/keygen](https://www.npmjs.com/package/@waxseal/keygen). Run `npx @waxseal/keygen@0.1.1 --curve P-384 --out webhook-dev`.
 
 **Receiving WaxSeal webhooks?** Use the published WaxSeal public keys with [@waxseal/verify/webhooks](https://github.com/degenlegion-com/waxseal-sdk#webhooks). Generating your own key cannot authenticate WaxSeal deliveries.
 
