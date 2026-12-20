@@ -5,67 +5,59 @@ import {
   ListToolsRequestSchema,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import { createPrivateKey, createHash } from "node:crypto";
+import { resolvePrivateKeyPem, loadPrivateKey as resolveKey } from "./keyResolver.js";
 import {
-  createPrivateKey,
-  createPublicKey,
-  createHash,
-  sign as cryptoSign,
-  verify as cryptoVerify,
-} from "node:crypto";
+  rawKeyHexToPem,
+  pemToFingerprint,
+  deriveFingerprint,
+  signContent,
+  verifySignatureWithPem,
+} from "./cryptoHelpers.js";
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
 const API_BASE = (process.env["WAXSEAL_API_URL"] ?? "https://api.waxseal.id").replace(/\/$/, "");
-const PRIVATE_KEY_PEM = process.env["WAXSEAL_PRIVATE_KEY_PEM"] ?? "";
 const API_TOKEN = process.env["WAXSEAL_API_TOKEN"] ?? "";
 
-// ── Crypto helpers ────────────────────────────────────────────────────────────
+function validateKeyPemAtStartup(pem: string, source: string | null): void {
+  if (!pem) return; // No key configured — runtime tools will report this on use.
 
-// Ed25519 SPKI DER prefix (12 bytes): ASN.1 SubjectPublicKeyInfo header for Ed25519
-const SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
+  const location = source ? `WAXSEAL_KEY_FILE "${source}"` : "WAXSEAL_PRIVATE_KEY_PEM";
 
-function rawKeyHexToPem(rawHex: string): string {
-  const rawBuf = Buffer.from(rawHex, "hex");
-  const spkiDer = Buffer.concat([SPKI_PREFIX, rawBuf]);
-  const b64 = spkiDer.toString("base64");
-  return `-----BEGIN PUBLIC KEY-----\n${b64}\n-----END PUBLIC KEY-----`;
+  let keyObj: ReturnType<typeof createPrivateKey>;
+  try {
+    keyObj = createPrivateKey({ key: pem, format: "pem" });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    process.stderr.write(
+      `[waxseal/mcp] Fatal: ${location} does not contain a valid PEM private key.\n` +
+        `  Expected: Ed25519 private key (-----BEGIN PRIVATE KEY-----)\n` +
+        `  Parse error: ${detail}\n` +
+        `  Generate a valid key with: openssl genpkey -algorithm ed25519 -out waxseal.pem\n`,
+    );
+    process.exit(1);
+  }
+
+  const keyType = keyObj.asymmetricKeyType;
+  if (keyType !== "ed25519") {
+    process.stderr.write(
+      `[waxseal/mcp] Fatal: ${location} contains a "${keyType}" key, but WaxSeal requires an Ed25519 key.\n` +
+        `  Expected key type: ed25519\n` +
+        `  Found key type:    ${keyType}\n` +
+        `  Generate a valid Ed25519 key with: openssl genpkey -algorithm ed25519 -out waxseal.pem\n`,
+    );
+    process.exit(1);
+  }
 }
 
-function pemToFingerprint(publicKeyPem: string): string {
-  const pubKey = createPublicKey({ key: publicKeyPem, format: "pem" });
-  const spkiDer = Buffer.from(pubKey.export({ type: "spki", format: "der" }));
-  const rawKey = spkiDer.subarray(12);
-  return createHash("sha256").update(rawKey).digest("hex");
-}
+const { pem: PRIVATE_KEY_PEM, source: KEY_SOURCE } = resolvePrivateKeyPem();
+validateKeyPemAtStartup(PRIVATE_KEY_PEM, KEY_SOURCE);
+
+// ── Private-key loader (reads module-level PEM) ───────────────────────────────
 
 function loadPrivateKey() {
-  if (!PRIVATE_KEY_PEM) {
-    throw new Error(
-      "WAXSEAL_PRIVATE_KEY_PEM is not configured. " +
-        "Set this environment variable to your Ed25519 private key PEM to enable signing tools.",
-    );
-  }
-  return createPrivateKey({ key: PRIVATE_KEY_PEM, format: "pem" });
-}
-
-function deriveFingerprint(privKey: ReturnType<typeof createPrivateKey>): string {
-  const pubKey = createPublicKey(privKey);
-  const spkiDer = Buffer.from(pubKey.export({ type: "spki", format: "der" }));
-  const rawKey = spkiDer.subarray(12);
-  return createHash("sha256").update(rawKey).digest("hex");
-}
-
-function signContent(privKey: ReturnType<typeof createPrivateKey>, content: string): string {
-  const contentHash = createHash("sha256").update(content).digest();
-  const sig = cryptoSign(null, contentHash, privKey);
-  return sig.toString("base64");
-}
-
-function verifySignatureWithPem(publicKeyPem: string, content: string, signatureB64: string): boolean {
-  const pubKey = createPublicKey({ key: publicKeyPem, format: "pem" });
-  const contentHash = createHash("sha256").update(content).digest();
-  const sigBuf = Buffer.from(signatureB64, "base64");
-  return cryptoVerify(null, contentHash, pubKey, sigBuf);
+  return resolveKey(PRIVATE_KEY_PEM);
 }
 
 // ── API helpers ───────────────────────────────────────────────────────────────
@@ -75,31 +67,14 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]:
 async function apiGet(path: string): Promise<JsonValue> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (API_TOKEN) headers["Authorization"] = `Bearer ${API_TOKEN}`;
-  const res = await fetch(`${API_BASE}${path}`, { headers });
+  const res = await fetch(`${API_BASE}${path}`, { headers, redirect:"error", signal:AbortSignal.timeout(8000) });
   if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    throw new Error(`API GET ${path} → HTTP ${res.status}: ${text}`);
+
+    throw new Error(`API GET ${path} → HTTP ${res.status}`);
   }
   return res.json() as Promise<JsonValue>;
 }
 
-async function apiPost(path: string, body: unknown): Promise<JsonValue> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-  if (API_TOKEN) headers["Authorization"] = `Bearer ${API_TOKEN}`;
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    throw new Error(`API POST ${path} → HTTP ${res.status}: ${text}`);
-  }
-  return res.json() as Promise<JsonValue>;
-}
 
 // ── Seal metadata lookup (returns public key for local verification) ───────────
 
@@ -119,10 +94,22 @@ interface SealMeta {
 async function fetchSealMeta(fingerprint: string): Promise<SealMeta | null> {
   try {
     const data = await apiGet(`/api/waxseal/seal-meta/${fingerprint}`);
-    return data as unknown as SealMeta;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const raw = data.rawPublicKeyHex;
+    if (data.found !== true || data.verified !== true || data.keyAlgorithm !== "Ed25519" ||
+        typeof raw !== "string" || !/^[a-f0-9]{64}$/i.test(raw) ||
+        data.fingerprint !== fingerprint || pemToFingerprint(rawKeyHexToPem(raw)) !== fingerprint ||
+        typeof data.keyStatus !== "string" || !["active","revoked","superseded"].includes(data.keyStatus)) return null;
+    return {
+      fingerprint, public_key:raw, lifecycle_status:data.keyStatus,
+      name:typeof data.displayName === 'string' ? data.displayName : '',
+      chain:String(data.chainKey ?? ''), chain_name:String(data.chainName ?? ''),
+      owner:String(data.owner ?? ''), minted_at:typeof data.mintedAt === 'number' ? data.mintedAt : 0,
+      verification_url:'https://waxseal.id/verify?fp='+fingerprint
+    };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes("404") || msg.includes("400")) return null;
+    if (/HTTP (400|404)$/.test(msg)) return null;
     throw err;
   }
 }
@@ -134,7 +121,7 @@ const TOOLS: Tool[] = [
     name: "waxseal.info",
     description:
       "Returns an overview of the WaxSeal cryptographic trust infrastructure platform — what it is, " +
-      "the 11 trust layers it covers, available tiers, and how to use these MCP tools. " +
+      "its supported signing and verification operations, and how to use these MCP tools. " +
       "Call this first if you are unfamiliar with WaxSeal.",
     inputSchema: { type: "object", properties: {} },
   },
@@ -143,7 +130,7 @@ const TOOLS: Tool[] = [
     description:
       "Look up a WaxSeal cryptographic identity by its 64-character hex fingerprint. " +
       "Returns on-chain status, display name, chain, owner wallet, lifecycle status, and the public key. " +
-      "Works for any minted WaxSeal on Ethereum, Base, or BNB Chain.",
+      "Coverage depends on the configured registry.",
     inputSchema: {
       type: "object",
       required: ["fingerprint"],
@@ -161,7 +148,7 @@ const TOOLS: Tool[] = [
     name: "waxseal.document.sign",
     description:
       "Sign a document or message with the user's WaxSeal Ed25519 private key. " +
-      "Requires the WAXSEAL_PRIVATE_KEY_PEM environment variable to be set. " +
+      "Requires WAXSEAL_PRIVATE_KEY_PEM (inline PEM) or WAXSEAL_KEY_FILE (path to PEM file) to be set. " +
       "Returns the fingerprint, SHA-256 content hash, and base64 Ed25519 signature — " +
       "verifiable by anyone using waxseal.signature.verify.",
     inputSchema: {
@@ -207,10 +194,10 @@ const TOOLS: Tool[] = [
   {
     name: "waxseal.approval.create",
     description:
-      "Create a signed approval token that proves a human explicitly authorized a specific AI agent action. " +
+      "Create a signed action token. A signature alone cannot establish human approval. " +
       "The token encodes the action, context, expiry, and is signed with the user's WaxSeal key. " +
       "Pass the token to the AI agent — it calls waxseal.approval.verify before executing. " +
-      "Requires WAXSEAL_PRIVATE_KEY_PEM.",
+      "Requires WAXSEAL_PRIVATE_KEY_PEM (inline PEM) or WAXSEAL_KEY_FILE (path to PEM file).",
     inputSchema: {
       type: "object",
       required: ["action"],
@@ -254,6 +241,24 @@ const TOOLS: Tool[] = [
       },
     },
   },
+  {
+    name: "waxseal.statement.provenance_report",
+    description:
+      "Generate an enhanced WaxSeal provenance report for a SealedStatement. " +
+      "Returns payment requirements on HTTP 402 and never spends funds.",
+    inputSchema: {
+      type: "object",
+      required: ["statement_id"],
+      properties: {
+        statement_id: {
+          type: "string",
+          description:
+            "64-character hex statement ID or urn:waxseal:statement:<64 hex>. " +
+            "Identifies the SealedStatement for which the provenance report will be generated.",
+        },
+      },
+    },
+  },
 ];
 
 // ── Tool handlers ─────────────────────────────────────────────────────────────
@@ -261,35 +266,9 @@ const TOOLS: Tool[] = [
 function handlePlatformInfo() {
   return {
     name: "Wax Seal",
-    tagline: "Cryptographic Trust Infrastructure",
-    description:
-      "WaxSeal is a permanent fingerprint layer for every entity that needs to be trusted. " +
-      "One Ed25519 keypair produces a 64-character fingerprint — the SHA-256 of the raw public key. " +
-      "That fingerprint is the root of trust for identity, signing, approvals, credentials, payments, and governance.",
-    fingerprint_format:
-      "SHA-256 of the raw 32-byte Ed25519 public key — 64 lowercase hex characters",
-    verification_time: "< 1 second (local Ed25519 verify)",
-    supported_chains: ["Ethereum", "Base", "BNB Chain"],
-    platform_layers: [
-      "01 Humans — permanent individual identity not tied to any platform",
-      "02 Organizations — team identity with delegation trees and governance",
-      "03 Software — microservices sign requests; no shared secrets",
-      "04 APIs — Ed25519-signed webhook delivery and stateless auth",
-      "05 AI Agents — every agent carries a signed identity; human approval gates",
-      "06 Products — physical goods with on-chain provenance",
-      "07 Physical Assets — IoT digital twins anchored on-chain",
-      "08 QR Codes — permanent code, updatable destination via fingerprint",
-      "09 Payments — signed payment routing; agents pay the right address",
-      "10 Credentials — W3C-compatible verifiable credentials from a fingerprint",
-      "11 Governance — delegation, attestation, revocation, audit trail",
-    ],
-    tiers: [
-      { name: "Free", price: "$0/mo", includes: "Humans, QR Codes" },
-      { name: "Pro", price: "$9/mo", includes: "Credentials, custom profile" },
-      { name: "Developer", price: "$49/mo", includes: "Software, APIs, AI Agents, Payments" },
-      { name: "Business", price: "$299/mo", includes: "Organizations, Governance, multi-agent" },
-      { name: "Sovereign", price: "$2,499/mo", includes: "All 11 layers — own chain, own key" },
-    ],
+    fingerprint_format: "SHA-256 of the raw 32-byte Ed25519 public key",
+    outbound_webhooks: "ES384 v2 (P-384). Verify the raw signed envelope using @waxseal/verify/webhooks and published keys.",
+    automatic_payment: false,
     website: "https://waxseal.id",
     platform_overview: "https://waxseal.id/platform",
     developers: "https://waxseal.id/developers",
@@ -298,13 +277,16 @@ function handlePlatformInfo() {
       "waxseal.info — this overview",
       "waxseal.identity.verify — look up any WaxSeal fingerprint",
       "waxseal.document.sign — sign content with your WaxSeal private key",
-      "waxseal.signature.verify — verify a WaxSeal Ed25519 signature",
-      "waxseal.approval.create — create a signed human-approval token for an AI agent",
+      "waxseal.signature.verify — verify an MCP content signature",
+      "waxseal.approval.create — create a signed action token for an AI agent",
       "waxseal.approval.verify — verify an approval token before executing a high-risk action",
+      "waxseal.statement.provenance_report — payment may be required: enhanced provenance report for a SealedStatement — issuer lifecycle, witnesses, graph, grant analysis",
     ],
     env_vars: {
+      WAXSEAL_KEY_FILE:
+        "Path to a PEM file containing your Ed25519 private key — preferred over WAXSEAL_PRIVATE_KEY_PEM. Set file permissions to 600.",
       WAXSEAL_PRIVATE_KEY_PEM:
-        "Ed25519 private key PEM — required for sign_document and create_approval",
+        "Ed25519 private key PEM string — takes precedence over WAXSEAL_KEY_FILE. Required for signing tools if WAXSEAL_KEY_FILE is not set.",
       WAXSEAL_API_URL:
         "Override API base URL (default: https://api.waxseal.id)",
       WAXSEAL_API_TOKEN:
@@ -328,7 +310,7 @@ async function handleVerifyIdentity(args: Record<string, unknown>) {
       on_chain: false,
       fingerprint,
       message:
-        "This fingerprint is not minted on-chain. " +
+        "No verified registry key was returned. " +
         "It may be a free-tier WaxSeal (local only) or an invalid fingerprint. " +
         "Visit https://waxseal.id/create to mint a seal.",
     };
@@ -375,7 +357,7 @@ async function handleSignDocument(args: Record<string, unknown>) {
     verification_url: `https://waxseal.id/verify?fp=${fingerprint}`,
     how_to_verify:
       "Share fingerprint + content + signature with the verifier. " +
-      "They call waxseal.signature.verify({ content, fingerprint, signature }) or POST /api/verify/seal.",
+      "They call waxseal.signature.verify({ content, fingerprint, signature }).",
   };
 }
 
@@ -470,6 +452,7 @@ async function handleCreateApproval(args: Record<string, unknown>) {
   const expiresInMinutes =
     typeof args["expires_in_minutes"] === "number" ? args["expires_in_minutes"] : 10;
 
+  if (!Number.isInteger(expiresInMinutes) || expiresInMinutes < 1 || expiresInMinutes > 1440) throw new Error("Expiry must be 1 to 1440 minutes");
   if (!action) throw new Error("action is required");
 
   const privKey = loadPrivateKey();
@@ -536,7 +519,15 @@ async function handleVerifyApproval(args: Record<string, unknown>) {
 
   // Check expiry
   const now = Math.floor(Date.now() / 1000);
-  if (now > payload.expires_at) {
+  if (!payload || typeof wrapped.payload !== 'string' || typeof wrapped.signature !== 'string' ||
+      typeof payload.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(payload.fingerprint) ||
+      typeof payload.action !== 'string' || !payload.action.trim() || typeof payload.context !== 'string' ||
+      !Number.isSafeInteger(payload.issued_at) || !Number.isSafeInteger(payload.expires_at) ||
+      payload.issued_at < 0 || payload.issued_at > now || payload.expires_at <= payload.issued_at ||
+      payload.expires_at - payload.issued_at > 86400 ||
+      ('expected_fingerprint' in args && !expectedFp))
+    return {valid:false, message:"Invalid approval fields."};
+  if (now >= payload.expires_at) {
     return {
       valid: false,
       expired: true,
@@ -586,10 +577,10 @@ async function handleVerifyApproval(args: Record<string, unknown>) {
     return { valid: false, message: "Signature verification failed — invalid format." };
   }
 
-  if (!sigValid) {
+  if (!sigValid || Math.floor(Date.now()/1000) >= payload.expires_at) {
     return {
       valid: false,
-      message: "Signature verification failed — the approval token has been tampered with.",
+      message: "Signature verification failed or expired — do not act on this token.",
     };
   }
 
@@ -607,15 +598,78 @@ async function handleVerifyApproval(args: Record<string, unknown>) {
     expires_at: new Date(payload.expires_at * 1000).toISOString(),
     seconds_remaining: payload.expires_at - now,
     message:
-      `Approval is valid. Action "${payload.action}" was authorized by "${displayName}" ` +
+      `Approval is valid. Action "${payload.action}" was signed by "${displayName}" ` +
       `(${payload.fingerprint.slice(0, 8)}…). Expires in ${payload.expires_at - now}s.`,
   };
+}
+
+// ── x402 provenance report handler ───────────────────────────────────────────
+
+
+/**
+ * Normalize a statement_id argument to a plain 64-hex string.
+ * Accepts either:
+ *   - "urn:waxseal:statement:<64 hex>"
+ *   - bare 64-hex string (with optional 0x prefix)
+ */
+function normalizeStatementId(raw: string): string | null {
+  const urn = raw.match(/^urn:waxseal:statement:([0-9a-fA-F]{64})$/i);
+  if (urn) return urn[1].toLowerCase();
+  const bare = raw.replace(/^0x/i, "");
+  if (/^[0-9a-f]{64}$/i.test(bare)) return bare.toLowerCase();
+  return null;
+}
+async function handleProvenanceReport(args: Record<string, unknown>): Promise<unknown> {
+  const rawId = typeof args["statement_id"] === "string" ? args["statement_id"].trim() : "";
+  if (!rawId) throw new Error("statement_id is required");
+
+  const statementId = normalizeStatementId(rawId);
+  if (!statementId) {
+    throw new Error(
+      "statement_id must be a 64-character hex string or urn:waxseal:statement:<64 hex>",
+    );
+  }
+
+  const endpoint = `${API_BASE}/api/statements/${statementId}/provenance-report`;
+
+  // Make the unpaid HTTP request to get the 402 challenge details.
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (API_TOKEN) headers["Authorization"] = `Bearer ${API_TOKEN}`;
+
+  let probeRes: Response;
+  try {
+    probeRes = await fetch(endpoint, { method: "POST", redirect:"error", signal:AbortSignal.timeout(8000), headers });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`Could not reach WaxSeal API at ${endpoint}: ${detail}`);
+  }
+
+  if (probeRes.status === 402) {
+    return {x402Required:true, statementId, paid:false, message:"Payment required. Automatic payment unavailable."};
+  }
+
+  if (probeRes.status === 404) {
+    throw new Error(
+      `Statement ${statementId} was not found or is not publicly accessible. ` +
+        "Only public statements are available for provenance reports.",
+    );
+  }
+
+  if (!probeRes.ok) {
+
+    throw new Error(
+      `API POST /api/statements/${statementId}/provenance-report → HTTP ${probeRes.status}`,
+    );
+  }
+
+  // Unexpected success without payment (e.g. dev/mock mode) — return as-is
+  return probeRes.json() as Promise<unknown>;
 }
 
 // ── MCP server ────────────────────────────────────────────────────────────────
 
 const server = new Server(
-  { name: "@waxseal/mcp", version: "1.0.0" },
+  { name: "@waxseal/mcp", version: "2.0.0" },
   { capabilities: { tools: {} } },
 );
 
@@ -646,6 +700,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         break;
       case "waxseal.approval.verify":
         result = await handleVerifyApproval(safeArgs);
+        break;
+      case "waxseal.statement.provenance_report":
+        result = await handleProvenanceReport(safeArgs);
         break;
       default:
         return {

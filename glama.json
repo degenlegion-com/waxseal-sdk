@@ -4,7 +4,7 @@
     "degenlegion-com"
   ],
   "name": "WaxSeal",
-  "description": "MCP server for WaxSeal cryptographic identity — verify fingerprints on Ethereum, Base, and BNB Chain; sign documents with Ed25519; and gate irreversible AI agent actions with human-signed approval tokens.",
+  "description": "Local WaxSeal MCP server for registry lookups, Ed25519 content signatures, action tokens and public provenance requests.",
   "keywords": [
     "cryptography",
     "identity",

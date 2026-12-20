@@ -1,21 +1,29 @@
 {
   "name": "@waxseal/mcp",
-  "version": "1.0.1",
+  "version": "2.0.0",
+  "mcpName": "io.github.degenlegion-com/waxseal",
   "description": "WaxSeal MCP Server \u2014 verify cryptographic identities, sign documents, and create AI approval gates from Claude Desktop, Cursor, and Windsurf.",
   "type": "module",
   "bin": {
     "waxseal-mcp": "./bin/waxseal-mcp"
   },
   "main": "./dist/index.js",
+  "exports": {
+    ".": "./dist/index.js",
+    "./pkce": {
+      "types": "./dist/pkce.d.ts",
+      "import": "./dist/pkce.js"
+    }
+  },
   "files": [
     "bin",
     "dist",
     "README.md"
   ],
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --outfile=dist/index.js --banner:js='#!/usr/bin/env node'",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "pnpm run build"
+    "build": "tsc",
+    "test": "npm run build && node --import tsx/esm --test src/*.test.ts && node --test test/*.test.mjs",
+    "prepack": "npm run build"
   },
   "keywords": [
     "mcp",
@@ -35,17 +43,18 @@
   "homepage": "https://waxseal.id",
   "repository": {
     "type": "git",
-    "url": "https://github.com/degenlegion-com/waxseal-sdk.git"
+    "url": "git+https://github.com/degenlegion-com/waxseal-sdk.git",
+    "directory": "mcp"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.12.0"
+    "@modelcontextprotocol/sdk": "1.32.3"
   },
   "devDependencies": {
-    "@types/node": "^25.3.3",
-    "esbuild": "0.28.1",
+    "@types/node": "^22",
+    "tsx": "^4.20.0",
     "typescript": "~5.9.3"
   },
   "publishConfig": {

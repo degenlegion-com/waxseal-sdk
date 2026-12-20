@@ -1,35 +1,26 @@
-// examples/webhook-express.js
-  // Minimal Express server that verifies Wax Seal webhook signatures.
-  // Run: node webhook-express.js
+// Mount before express.json(). Install Express separately. One trusted subscription per inbox.
+// enqueueOnce must atomically reserve both identifiers and durably store the event.
+// Resolve true on commit, false for a known duplicate, throw on any storage failure.
+import express from 'express';
+import { fetchWebhookKeys, verifyWebhookSignature } from '@waxseal/verify/webhooks';
 
-  import express from "express";
-  import { verifyWebhookSignature, isWaxSealWebhookEvent } from "@waxseal/verify/webhooks";
-
-  const app = express();
-
-  app.post("/webhook/waxseal", express.raw({ type: "*/*" }), (req, res) => {
-    const signature = String(req.headers["x-waxseal-signature"] ?? "");
-    const secret = process.env.WAXSEAL_WEBHOOK_SECRET ?? "";
-
-    const valid = verifyWebhookSignature({ body: req.body, signature, secret });
-    if (!valid) {
-      console.warn("Rejected webhook: invalid signature");
-      return res.status(401).json({ error: "Invalid signature" });
+export function mountWebhook(app, enqueueOnce) {
+  app.post('/webhooks/waxseal', express.raw({type:'application/json',limit:'1mb',inflate:false}), async (req,res)=>{
+    if (!Buffer.isBuffer(req.body)) return res.sendStatus(415);
+    try {
+      const keys = await fetchWebhookKeys();
+      const attempt = verifyWebhookSignature({body:req.body,headers:req.headers,keys});
+      if (!attempt) return res.sendStatus(401);
+      let event;
+      try { event = JSON.parse(req.body.toString('utf8')); }
+      catch { return res.sendStatus(400); }
+      if (!event || typeof event.event !== 'string' || !Number.isSafeInteger(event.timestamp) ||
+          !event.data || typeof event.data !== 'object' || Array.isArray(event.data)) return res.sendStatus(400);
+      const inserted = await enqueueOnce(attempt,event);
+      if (typeof inserted !== 'boolean') return res.sendStatus(503);
+      return res.sendStatus(inserted ? 202 : 204);
+    } catch {
+      return res.sendStatus(503);
     }
-
-    const event = JSON.parse(req.body.toString());
-    console.log("Event received:", event.event, event.id);
-
-    if (isWaxSealWebhookEvent(event, "seal.minted")) {
-      console.log("New seal minted:", event.data.fingerprint);
-    }
-
-    if (isWaxSealWebhookEvent(event, "seal.subscription.started")) {
-      console.log("Subscription started:", event.data.fingerprint, "tier:", event.data.tier);
-    }
-
-    res.sendStatus(200);
   });
-
-  app.listen(3000, () => console.log("Webhook server listening on :3000"));
-  
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-  import { verifySeal, type VerifyResult } from "./verify";
+  import { verifySeal, type VerifyResult } from "./verify.js";
 
   export interface WaxSealBadgeProps {
     /** 64-character hex fingerprint. */
@@ -24,10 +24,10 @@ import { useEffect, useState } from "react";
       return () => { active = false; };
     }, [fingerprint]);
 
-    if (!seal) return <span className={className}>Verifying…</span>;
+    if (!seal || seal.fingerprint !== fingerprint.toLowerCase().replace(/^0x/, "")) return <span className={className}>Verifying…</span>;
     if (!seal.valid || !seal.onChain) return <span className={className}>Unverified</span>;
 
-    const url = href ?? `https://waxseal.id/seal/${seal.fingerprint}`;
+    const url = href ?? `https://waxseal.id/verify?fp=${seal.fingerprint}`;
 
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
