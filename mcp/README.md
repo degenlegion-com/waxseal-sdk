@@ -1,6 +1,6 @@
 # WaxSeal MCP server
 
-Run a local stdio server with Node 22+ and an MCP client. Once v2 is published install with `npm install @waxseal/mcp@2.0.0` and run the installed waxseal-mcp binary. For a checkout, run `npm install --ignore-scripts && npm test` here, then configure the client to execute Node with the absolute path to bin/waxseal-mcp.
+Run a local stdio server with Node 22+ and an MCP client. Install [@waxseal/mcp](https://www.npmjs.com/package/@waxseal/mcp) with `npm install @waxseal/mcp@2.0.0` and run the installed waxseal-mcp binary. For a checkout, run `npm install --ignore-scripts && npm test` here, then configure the client to execute Node with the absolute path to bin/waxseal-mcp.
 
 | Tool | Behavior |
 | --- | --- |
