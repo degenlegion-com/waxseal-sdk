@@ -1,0 +1,21 @@
+{
+  "name": "waxseal-local-quickstart",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node proof.mjs",
+    "agent": "node agent.mjs",
+    "test": "node --test checks.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@waxseal/mcp": "2.0.0",
+    "@waxseal/verify": "2.0.0",
+    "esbuild": "0.28.1",
+    "express": "5.3.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  }
+}

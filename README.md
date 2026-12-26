@@ -1,6 +1,40 @@
 # WaxSeal developer SDK
 
-Use [WaxSeal](https://waxseal.id) for sign-in and private document proofs. This repository provides signature verification, an agent interface and standalone key generation. Start with the [developer guides](https://waxseal.id/developers).
+**Let people sign in without passwords and let your app check whether a signed document has changed.**
+
+![A signed delivery order passes verification at 50 units, fails when edited to 51, then passes again when restored.](docs/delivery-order.gif)
+
+**[Run the example locally](examples/quickstart/README.md)** · [Developer guides](https://waxseal.id/developers) · [Sign-in integration](https://waxseal.id/developers/waxseal-logins)
+
+The same signature is checked three times in the recording. Only one digit changes. Try it with your own text using the local example below.
+
+- **Verify documents locally.** Check a signature against the expected signer without uploading the file.
+- **Add sign-in.** Use the hosted widget and verify the response on your server. An approved site gets its own customer identifier.
+- **Connect an agent.** Sign sample content through the local MCP server and check the result independently.
+- **Receive signed webhooks.** Validate the delivery against trusted public keys before processing the event.
+- **Generate keys offline.** Create keys on your machine with the standalone CLI.
+
+## Try the one-digit edit
+
+With Node 22 or later, run the following in a terminal. This example uses a temporary signing key and needs no WaxSeal account.
+
+```sh
+git clone --depth 1 https://github.com/degenlegion-com/waxseal-sdk.git
+cd waxseal-sdk/examples/quickstart
+npm install
+npm run demo
+```
+
+```text
+MATCH Release 50 units to North Pier.
+CHANGED Release 51 units to North Pier.
+```
+
+Run `npm start` in the same directory for [React and Express](examples/quickstart/server.mjs), or `npm run agent` for the [MCP client](examples/quickstart/agent.mjs). See the [data flow and troubleshooting guide](examples/quickstart/README.md).
+
+## Choose your integration
+
+The widget and sign-in API handle authentication. Use the packages below for signature verification, agent tools and key generation. A valid signature alone does not authorize a purchase.
 
 | Published package | Use | Requires |
 | --- | --- | --- |

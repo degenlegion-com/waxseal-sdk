@@ -1,0 +1,20 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #fdf7ef; background: radial-gradient(ellipse at top, #31191e, #110f12 70%); min-height: 100vh; font: 1rem/1.55 system-ui }
+main { max-width: 39rem; margin: auto; padding: clamp(1rem, 8vh, 6rem) 1.2rem }
+header, div { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap }
+header { font: 1.5rem Georgia, serif }
+b { display: grid; place-items: center; border-radius: 50%; width: 2.6rem; height: 2.6rem; background: #a72035; box-shadow: inset 0 0 0 3px #711224, inset 0 0 0 4px #df5660 }
+small { margin-left: auto; font: .75rem monospace; color: #f3b8a8; letter-spacing: .08em }
+h1 { font: clamp(2.2rem, 8vw, 4rem)/1 Georgia, serif; letter-spacing: -.045em; margin: 2.1rem 0 .75rem }
+p, footer { color: #cbbebd }
+section { margin: 2rem 0 1rem }
+textarea { width: 100%; resize: vertical; font: 1.15rem/1.55 monospace; margin: .5rem 0; padding: 1.1rem; background: #140f11; color: inherit; border: 1px solid #705356; border-radius: .8rem }
+button { background: #ffdacc; color: #31191e; padding: .75rem 1.1rem; border: 1px solid transparent; font: inherit; border-radius: 2rem; cursor: pointer }
+button + button { background: transparent; color: inherit; border-color: #705356 }
+button:hover { border-color: white }
+:focus-visible { outline: 3px solid #82d3ff; outline-offset: 3px }
+output { display: block; margin: 1.6rem 0; font-weight: 600; padding: 1rem; background: #251f22; border-radius: .6rem }
+output[data-state="Signature matches"] { color: #85f1c4; background: #112c26 }
+output[data-state="Signature mismatch"] { color: #ffaea9; background: #401d23 }
+footer { font-size: .85rem }
+code { display: block; overflow-wrap: anywhere; margin: .25rem 0 1rem }
