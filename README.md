@@ -38,6 +38,12 @@ Keep that session. [Run the three companion examples](examples/coexistence/READM
 
 For a standalone Sign, Approve or Verify button, see the [action widget guide](https://github.com/degenlegion-com/waxseal.id/blob/main/artifacts/wax-seal/docs/action-widgets.md). Opening the flow is only the first step. Verify the resulting proof before acting.
 
+## Could the agent place this order?
+
+Run `node marketplace.mjs` in `examples/quickstart` after installation. In the [local marketplace walkthrough](examples/quickstart/marketplace.mjs), a buyer signs an agreement, a company authorizes a representative to accept it, and an agent signs a $475 order under a $500 limit. Both parties check their own copy. Change the amount to $480 and the signature fails. A genuinely signed $500.01 order still exceeds the limit.
+
+The example uses disposable keys, a simulated login and in-memory evidence. It makes no payment or binding dispute decision. A live marketplace must independently establish identities, check current permissions, enforce spending limits and one-time use transactionally, and retain the signed records.
+
 ## Choose your integration
 
 The widget and sign-in API handle authentication. Use the packages below for signature verification, agent tools and key generation. A valid signature alone does not authorize a purchase.
