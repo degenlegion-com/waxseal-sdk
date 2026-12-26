@@ -32,6 +32,12 @@ CHANGED Release 51 units to North Pier.
 
 Run `npm start` in the same directory for [React and Express](examples/quickstart/server.mjs), or `npm run agent` for the [MCP client](examples/quickstart/agent.mjs). See the [data flow and troubleshooting guide](examples/quickstart/README.md).
 
+## Already using Clerk, Google or your own login?
+
+Keep that session. [Run the three companion examples](examples/coexistence/README.md) to bind an approval to one signed-in account and the exact dispatch terms. The local demo uses simulated host sessions, real signatures and a SQLite receipt. A second submission cannot record another approval.
+
+For a standalone Sign, Approve or Verify button, see the [action widget guide](https://github.com/degenlegion-com/waxseal.id/blob/main/artifacts/wax-seal/docs/action-widgets.md). Opening the flow is only the first step. Verify the resulting proof before acting.
+
 ## Choose your integration
 
 The widget and sign-in API handle authentication. Use the packages below for signature verification, agent tools and key generation. A valid signature alone does not authorize a purchase.

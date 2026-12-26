@@ -1,0 +1,14 @@
+{
+  "name": "waxseal-companion-demo",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node --test journeys.test.mjs",
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "@waxseal/verify": "2.0.0",
+    "express": "5.3.0"
+  }
+}
